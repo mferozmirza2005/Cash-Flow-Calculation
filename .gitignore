@@ -1,0 +1,19 @@
+# Environment
+venv
+.venv
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Django
+db.sqlite3
+media/
+staticfiles/
+
+# Other
+*.log
+*.csv
+*.xlsx
+.DS_Store

@@ -1,0 +1,236 @@
+{% extends 'base.html' %}
+
+{% block title %}
+    Execution History - Cash Flow Calculator
+{% endblock %}
+
+{% block content %}
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>
+            <i class="bi bi-clock-history"></i> Execution History
+        </h2>
+        <a href="{% url 'engine:home' %}" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> New Calculation
+        </a>
+    </div>
+
+    <!-- Statistics Section -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="stats-card">
+                <i class="bi bi-list-check" style="font-size: 2rem; color: var(--primary-color); margin-bottom: 1rem;"></i>
+                <div class="stats-number">{{ total_executions }}</div>
+                <div class="text-muted">Total Executions</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card">
+                <i class="bi bi-check-circle" style="font-size: 2rem; color: var(--success-color); margin-bottom: 1rem;"></i>
+                <div class="stats-number text-success">
+                    {{ successful_executions }}
+                </div>
+                <div class="text-muted">Successful</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card">
+                <i class="bi bi-x-circle" style="font-size: 2rem; color: var(--danger-color); margin-bottom: 1rem;"></i>
+                <div class="stats-number text-danger">
+                    {{ failed_executions }}
+                </div>
+                <div class="text-muted">Failed</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card">
+                <i class="bi bi-file-earmark-spreadsheet" style="font-size: 2rem; color: #17a2b8; margin-bottom: 1rem;"></i>
+                <div class="stats-number" style="color: #17a2b8;">
+                    {{ total_input_rows|default:0 }}
+                </div>
+                <div class="text-muted">Total Rows</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Executions List -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">
+                <i class="bi bi-list"></i> All Executions
+            </h5>
+        </div>
+        <div class="card-body p-0">
+            <!-- Filter Controls -->
+            <div class="p-3 border-bottom">
+                <form method="GET" class="row g-3">
+                    <div class="col-md-4">
+                        <label for="statusFilter" class="form-label">Filter by Status</label>
+                        <select class="form-select" id="statusFilter" name="status">
+                            <option value="" {% if not status_filter %}selected{% endif %}>All Statuses</option>
+                            <option value="SUCCESS" {% if status_filter == 'SUCCESS' %}selected{% endif %}>Success</option>
+                            <option value="FAILED" {% if status_filter == 'FAILED' %}selected{% endif %}>Failed</option>
+                            <option value="PENDING" {% if status_filter == 'PENDING' %}selected{% endif %}>Pending</option>
+                            <option value="PROCESSING" {% if status_filter == 'PROCESSING' %}selected{% endif %}>Processing</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="searchTerm" class="form-label">Search</label>
+                        <input type="text" class="form-control" id="searchTerm" name="search" 
+                               placeholder="Search by ID..." value="{{ search_term }}">
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary me-2">
+                            <i class="bi bi-funnel"></i> Apply Filters
+                        </button>
+                        <a href="{% url 'engine:execution_history' %}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-clockwise"></i> Clear
+                        </a>
+                    </div>
+                </form>
+            </div>
+            
+            {% if items %}
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>Status</th>
+                                <th>Input Rows</th>
+                                <th>Output Rows</th>
+                                <th>Created</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for execution in items %}
+                                <tr>
+                                    <td>
+                                        <a href="{% url 'engine:execution_detail' execution.pk %}" class="text-decoration-none">
+                                            <strong>#{{ execution.id }}</strong>
+                                        </a>
+                                    </td>
+                                    <td>
+                                        <span class="status-badge {% if execution.status == 'SUCCESS' %}status-success{% elif execution.status == 'FAILED' %}status-failed{% else %}status-pending{% endif %}"{% if execution.message %} title="{{ execution.message }}" data-bs-toggle="tooltip"{% endif %}>
+                                            {% if execution.status == "SUCCESS" %}
+                                                <i class="bi bi-check-circle"></i>
+                                            {% elif execution.status == "FAILED" %}
+                                                <i class="bi bi-x-circle"></i>
+                                            {% else %}
+                                                <i class="bi bi-clock"></i>
+                                            {% endif %}
+                                            {{ execution.status }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-info">{{ execution.input_rows }}</span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-success">{{ execution.output_rows }}</span>
+                                    </td>
+                                    <td>
+                                        <small>{{ execution.created_at|date:"M d, Y H:i" }}</small>
+                                    </td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm" role="group">
+                                            <a href="{% url 'engine:download_input' execution.pk %}" class="btn btn-outline-primary btn-sm" title="Download Input">
+                                                <i class="bi bi-download"></i> Input
+                                            </a>
+                                            {% if execution.status == "SUCCESS" and execution.output_file %}
+                                                <a href="{% url 'engine:download_output' execution.pk %}" class="btn btn-success btn-sm" title="Download Output">
+                                                    <i class="bi bi-download"></i> Output
+                                                </a>
+                                            {% else %}
+                                                <button class="btn btn-outline-secondary btn-sm" disabled title="No output available">
+                                                    <i class="bi bi-x-circle"></i> No Output
+                                                </button>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                
+                <!-- Pagination -->
+                {% if is_paginated %}
+                    <div class="p-3 border-top">
+                        <nav aria-label="Executions pagination">
+                            <ul class="pagination justify-content-center mb-0">
+                                {% if page_obj.has_previous %}
+                                    <li class="page-item">
+                                        <a class="page-link" href="?{% if status_filter %}status={{ status_filter }}&{% endif %}{% if search_term %}search={{ search_term }}&{% endif %}page=1">
+                                            <i class="bi bi-chevron-double-left"></i> First
+                                        </a>
+                                    </li>
+                                    <li class="page-item">
+                                        <a class="page-link" href="?{% if status_filter %}status={{ status_filter }}&{% endif %}{% if search_term %}search={{ search_term }}&{% endif %}page={{ page_obj.previous_page_number }}">
+                                            <i class="bi bi-chevron-left"></i> Previous
+                                        </a>
+                                    </li>
+                                {% endif %}
+                                
+                                <li class="page-item active">
+                                    <span class="page-link">
+                                        Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                                    </span>
+                                </li>
+                                
+                                {% if page_obj.has_next %}
+                                    <li class="page-item">
+                                        <a class="page-link" href="?{% if status_filter %}status={{ status_filter }}&{% endif %}{% if search_term %}search={{ search_term }}&{% endif %}page={{ page_obj.next_page_number }}">
+                                            Next <i class="bi bi-chevron-right"></i>
+                                        </a>
+                                    </li>
+                                    <li class="page-item">
+                                        <a class="page-link" href="?{% if status_filter %}status={{ status_filter }}&{% endif %}{% if search_term %}search={{ search_term }}&{% endif %}page={{ page_obj.paginator.num_pages }}">
+                                            Last <i class="bi bi-chevron-double-right"></i>
+                                        </a>
+                                    </li>
+                                {% endif %}
+                            </ul>
+                        </nav>
+                        <div class="text-center text-muted small mt-2">
+                            Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ page_obj.paginator.count }} executions
+                        </div>
+                    </div>
+                {% endif %}
+            {% else %}
+                <div class="text-center py-5">
+                    <i class="bi bi-inbox" style="font-size: 4rem; color: #dee2e6;"></i>
+                    <h4 class="text-muted mt-3">No Executions Found</h4>
+                    <p class="text-muted">You haven't run any calculations yet.</p>
+                    <a href="{% url 'engine:home' %}" class="btn btn-primary btn-lg">
+                        <i class="bi bi-plus-circle"></i> Start First Calculation
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+    <script>
+        // Add animation when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            const rows = document.querySelectorAll('tbody tr');
+            rows.forEach((row, index) => {
+                row.style.opacity = '0';
+                row.style.transform = 'translateY(20px)';
+                
+                setTimeout(() => {
+                    row.style.transition = 'all 0.3s ease';
+                    row.style.opacity = '1';
+                    row.style.transform = 'translateY(0)';
+                }, index * 50);
+            });
+            
+            // Initialize Bootstrap tooltips
+            const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+            const tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+                return new bootstrap.Tooltip(tooltipTriggerEl);
+            });
+        });
+    </script>
+{% endblock %}

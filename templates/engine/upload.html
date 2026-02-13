@@ -1,0 +1,206 @@
+{% extends 'base.html' %}
+
+{% block title %}
+    Upload & Process - Cash Flow Calculator
+{% endblock %}
+
+{% block content %}
+
+    <div class="row">
+    <div class="col-lg-8">
+        <!-- Upload Form -->
+        <div class="card">
+        <div class="card-header">
+            <h4 class="mb-0">
+            <i class="bi bi-upload"></i> Upload CSV File & Process
+            </h4>
+        </div>
+        <div class="card-body">
+            <!-- Error Display -->
+            {% if error %}
+                <div class="alert alert-danger">
+                <i class="bi bi-exclamation-circle"></i> {{ error }}
+                </div>
+            {% endif %}
+
+            <form method="post" enctype="multipart/form-data" id="uploadForm">
+            {% csrf_token %}
+            <div class="mb-4">
+                <label for="csvFile" class="form-label">
+                <i class="bi bi-file-earmark-spreadsheet"></i> CSV File
+                </label>
+                <input
+                type="file"
+                name="csv_file"
+                id="csvFile"
+                class="form-control"
+                accept=".csv"
+                required
+                />
+                <div class="form-text">
+                <strong> Upload a CSV file with columns:</strong> emp_id, emp_name, date_birth,
+                date_joining, salary
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg">
+                <i class="bi bi-gear-fill"></i> Process Cash Flow
+            </button>
+            </form>
+        </div>
+        </div>
+
+        <!-- Instructions -->
+        <div class="card mt-4">
+        <div class="card-header">
+            <h5 class="mb-0"><i class="bi bi-info-circle"></i> How It Works</h5>
+        </div>
+        <div class="card-body">
+            <ol>
+            <li><strong>Upload:</strong> Select a CSV file with employee data</li>
+            <li>
+                <strong>Process:</strong> Click "Process Cash Flow" to run
+                calculations
+            </li>
+            <li>
+                <strong>Download:</strong> Get the generated output CSV with results
+            </li>
+            <li>
+                <strong>History:</strong> View past calculations and access files
+            </li>
+            </ol>
+
+            <div class="alert alert-info mt-3">
+            <i class="bi bi-lightbulb"></i>
+            <strong>Calculation Logic:</strong> The system projects employee
+            salaries with growth rates and applies mortality probabilities to
+            calculate expected death outflows.
+            </div>
+        </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <!-- Recent Executions -->
+        <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">
+            <i class="bi bi-clock-history"></i> Recent Executions
+            </h5>
+        </div>
+        <div class="card-body">
+            {% if latest %}
+                {% for execution in latest %}
+                    <div
+                    class="d-flex justify-content-between align-items-center mb-3 p-3 border rounded"
+                    >
+                    <div class="d-flex flex-column justify-content-between">
+                        <strong>Execution #{{ execution.id }}</strong>
+                        <small class="text-muted">{{ execution.created_at|date:"M d, Y H:i" }}</small>
+                        <span class="status-badge {% if execution.status == 'SUCCESS' %}status-success{% elif execution.status == 'FAILED' %}status-failed{% else %}status-pending{% endif %} text-center mt-2">
+                            {{ execution.status }}
+                        </span>
+                    </div>
+                    <div class="text-center">
+                        <div class="stats-number" style="font-size: 1.2rem">
+                        {{ execution.input_rows }} → {{ execution.output_rows }}
+                        </div>
+                        {% if execution.status == "SUCCESS" %}
+                            <a
+                            href="{% url 'engine:download_output' execution.pk %}"
+                            class="btn btn-success btn-sm mt-2"
+                            >
+                                <i class="bi bi-download"></i> Download
+                            </a>
+                        {% endif %}
+                    </div>
+                    </div>
+                {% endfor %}
+
+                <div class="text-center mt-3">
+                <a
+                    href="{% url 'engine:execution_history' %}"
+                    class="btn btn-outline-primary"
+                >
+                    <i class="bi bi-list"></i> View All History
+                </a>
+                </div>
+            {% else %}
+                <div class="text-center text-muted py-4">
+                <i class="bi bi-inbox" style="font-size: 3rem; opacity: 0.3"></i>
+                <p class="mt-2">No executions yet</p>
+                <small>Upload a CSV file to get started!</small>
+                </div>
+            {% endif %}
+        </div>
+        </div>
+
+        <!-- Model Parameters -->
+        <div class="stats-card mt-4">
+        <h6 class="mb-3"><i class="bi bi-sliders"></i> Model Parameters</h6>
+        <div class="row text-center">
+            <div class="col-6">
+            <div class="mb-2">
+                <strong>5%</strong>
+                <br />
+                <small class="text-muted">Discount Rate</small>
+            </div>
+            </div>
+            <div class="col-6">
+            <div class="mb-2">
+                <strong>5%</strong>
+                <br />
+                <small class="text-muted">Salary Growth</small>
+            </div>
+            </div>
+            <div class="col-6">
+            <div class="mb-2">
+                <strong>60</strong>
+                <br />
+                <small class="text-muted">Retirement Age</small>
+            </div>
+            </div>
+            <div class="col-6">
+            <div class="mb-2">
+                <strong>2024</strong>
+                <br />
+                <small class="text-muted">Valuation Year</small>
+            </div>
+            </div>
+        </div>
+        </div>
+    </div>
+    </div>
+
+{% endblock %}
+
+{% block extra_js %}
+    <script>
+        // Form submission handling
+        document
+            .getElementById("uploadForm")
+            .addEventListener("submit", function (e) {
+            const fileInput = document.getElementById("csvFile");
+            if (!fileInput.files[0]) {
+                e.preventDefault();
+                alert("Please select a CSV file first.");
+                return;
+            }
+
+            // Show loading state
+            const button = this.querySelector('button[type="submit"]');
+            button.disabled = true;
+            button.innerHTML =
+                '<span class="spinner-border spinner-border-sm me-2"></span>Processing...';
+            });
+
+        // File input validation
+        document.getElementById("csvFile").addEventListener("change", function (e) {
+            const file = e.target.files[0];
+            if (file && !file.name.toLowerCase().endsWith(".csv")) {
+            alert("Please select a CSV file.");
+            this.value = "";
+            }
+        });
+    </script>
+{% endblock %}

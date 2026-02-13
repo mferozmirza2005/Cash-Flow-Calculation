@@ -1,0 +1,5 @@
+django
+openpyxl
+python-dateutil
+pandas
+numpy
